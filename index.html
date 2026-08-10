@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Avan Digital Vault — Codebreaker Challenge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0A0C10;
+    --bg-vignette: #12151C;
+    --steel: #262B33;
+    --steel-light: #3B4250;
+    --steel-dark: #14171D;
+    --brass: #C9A66B;
+    --brass-bright: #E4C48C;
+    --cyan: #5EEAD4;
+    --cyan-dim: rgba(94,234,212,0.35);
+    --red: #E8615D;
+    --hard: #C77DFF;
+    --hard-dim: rgba(199,125,255,0.35);
+    --text: #DCE1E8;
+    --text-dim: #7C8494;
+  }
+
+  *{box-sizing:border-box;}
+
+  html,body{
+    margin:0; padding:0; min-height:100vh;
+    background: radial-gradient(ellipse at 50% 30%, var(--bg-vignette) 0%, var(--bg) 70%);
+    color:var(--text); font-family:'JetBrains Mono', monospace;
+    overflow-x:hidden;
+  }
+
+  .scanlines{
+    position:fixed; inset:0; pointer-events:none; z-index:50;
+    background:repeating-linear-gradient(to bottom, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+    mix-blend-mode:overlay;
+  }
+  .grid-bg{
+    position:fixed; inset:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(94,234,212,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(94,234,212,0.035) 1px, transparent 1px);
+    background-size:42px 42px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 0%, transparent 75%);
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 0%, transparent 75%);
+  }
+
+  .wrap{
+    position:relative; z-index:2; max-width:640px; margin:0 auto;
+    padding:34px 20px 50px; display:flex; flex-direction:column; align-items:center;
+  }
+
+  header{ text-align:center; margin-bottom:14px; width:100%; position:relative; }
+  .eyebrow{ font-size:11px; letter-spacing:0.32em; color:var(--cyan); text-transform:uppercase; opacity:0.85; }
+  h1{
+    font-family:'Rajdhani', sans-serif; font-weight:700; font-size:clamp(26px, 5.5vw, 38px);
+    letter-spacing:0.03em; margin:6px 0 2px; color:var(--brass-bright);
+    text-shadow:0 0 24px rgba(201,166,107,0.25);
+  }
+  .timer{
+    position:absolute; top:2px; right:0; font-size:12px; color:var(--text-dim);
+    border:1px solid #2E333D; border-radius:16px; padding:5px 12px; letter-spacing:0.05em;
+    transition: border-color 0.3s ease, color 0.3s ease;
+  }
+  .timer span{ color:var(--cyan); font-weight:700; }
+  .timer.warn{ border-color:rgba(228,196,140,0.5); }
+  .timer.warn span{ color:var(--brass-bright); }
+  .timer.critical{ border-color:rgba(232,97,93,0.6); animation:pulseCritical 1s ease-in-out infinite; }
+  .timer.critical span{ color:var(--red); }
+  @keyframes pulseCritical{ 0%,100%{ opacity:1; } 50%{ opacity:0.55; } }
+
+  .sound-toggle{
+    position:absolute; top:2px; left:0;
+    width:30px; height:30px; border-radius:50%;
+    border:1px solid #2E333D; background:#181B21; color:var(--text-dim);
+    font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+  .sound-toggle:hover{ border-color:var(--cyan-dim); color:var(--cyan); }
+
+  .time-toast{
+    position:fixed; top:16px; left:50%; transform:translateX(-50%) translateY(-10px);
+    background:var(--steel); border:1px solid rgba(232,97,93,0.5); color:var(--red);
+    font-size:12px; letter-spacing:0.06em; padding:9px 18px; border-radius:20px;
+    box-shadow:0 10px 24px rgba(0,0,0,0.4); z-index:60;
+    opacity:0; pointer-events:none; transition:opacity 0.35s ease, transform 0.35s ease;
+  }
+  .time-toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .length-select{ display:flex; gap:8px; justify-content:center; margin-bottom:20px; flex-wrap:wrap; }
+  .length-btn{
+    appearance:none; border:1px solid #3A414D; background:#181B21; color:var(--text-dim);
+    font-family:'JetBrains Mono', monospace; font-size:12px; padding:7px 14px; border-radius:16px;
+    cursor:pointer; transition: all 0.2s ease;
+  }
+  .length-btn:hover{ border-color:var(--cyan-dim); color:var(--cyan); }
+  .length-btn.selected{ border-color:var(--brass); background:rgba(228,196,140,0.1); color:var(--brass-bright); }
+
+  /* ===== PRINT-ONLY ANSWER KEY ===== */
+  #answerKeySheet{ display:none; }
+  @media print{
+    body{ background:#fff !important; color:#000 !important; }
+    .scanlines, .grid-bg, header .timer, header .sound-toggle, .progress-wrap,
+    .facilitator-bar, footer, .stage-container{ display:none !important; }
+    #answerKeySheet{
+      display:block !important; color:#000; font-family:'JetBrains Mono', monospace;
+      max-width:720px; margin:0 auto;
+    }
+    #answerKeySheet h2{ font-family:'Rajdhani', sans-serif; font-size:22px; margin:0 0 4px; }
+    #answerKeySheet .ak-wave{ margin:16px 0; page-break-inside:avoid; }
+    #answerKeySheet .ak-wave-title{ font-weight:700; font-size:14px; margin-bottom:6px; border-bottom:1px solid #000; padding-bottom:3px; }
+    #answerKeySheet .ak-puzzle{ font-size:11.5px; margin:3px 0; }
+    #answerKeySheet .ak-code{ font-size:12.5px; font-weight:700; margin-top:4px; }
+  }
+
+  /* ===== PROGRESS ===== */
+  .progress-wrap{ width:100%; max-width:480px; margin:12px 0 22px; text-align:center; }
+  .progress-label{
+    font-size:10.5px; letter-spacing:0.14em; color:var(--text-dim); text-transform:uppercase;
+    display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:9px;
+  }
+  .diff-badge{
+    font-size:9.5px; letter-spacing:0.1em; padding:2px 9px; border-radius:10px;
+    border:1px solid; text-transform:uppercase; font-weight:700;
+  }
+  .diff-badge.easy{ color:var(--cyan); border-color:var(--cyan-dim); background:rgba(94,234,212,0.08); }
+  .diff-badge.medium{ color:var(--brass-bright); border-color:rgba(228,196,140,0.4); background:rgba(228,196,140,0.08); }
+  .diff-badge.hard{ color:var(--hard); border-color:var(--hard-dim); background:rgba(199,125,255,0.08); }
+
+  .progress-track{ height:5px; border-radius:4px; background:#1B1F27; overflow:hidden; border:1px solid #2E333D; margin-bottom:10px; }
+  .progress-fill{ height:100%; background:linear-gradient(90deg, var(--cyan), var(--brass-bright)); width:0%; transition:width 0.5s ease; }
+
+  .wave-dots{ display:flex; gap:5px; justify-content:center; margin-bottom:7px; }
+  .wave-dot{ width:9px; height:9px; border-radius:50%; background:#2E333D; transition:background 0.3s ease, box-shadow 0.3s ease; }
+  .wave-dot.done{ background:var(--brass); }
+  .wave-dot.active{ background:var(--cyan); box-shadow:0 0 6px var(--cyan-dim); }
+
+  .puzzle-dots{ display:flex; gap:6px; justify-content:center; }
+  .puzzle-dot{ width:6.5px; height:6.5px; border-radius:50%; background:#2E333D; transition:background 0.3s ease; }
+  .puzzle-dot.done{ background:var(--cyan); }
+  .puzzle-dot.active{ background:var(--brass-bright); }
+
+  /* ===== SCREENS ===== */
+  .stage-container{ position:relative; width:100%; min-height:420px; }
+  .screen{
+    position:absolute; inset:0; opacity:0; transform:translateY(10px);
+    pointer-events:none; transition:opacity 0.4s ease, transform 0.4s ease;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .screen.active{ position:relative; opacity:1; transform:translateY(0); pointer-events:auto; }
+
+  /* ===== TERMINAL PANEL (puzzles) ===== */
+  .terminal{
+    width:100%; max-width:420px;
+    background: linear-gradient(180deg, var(--steel) 0%, var(--steel-dark) 100%);
+    border:1px solid #3A414D; border-radius:14px; padding:24px 24px 26px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 20px 40px rgba(0,0,0,0.4);
+  }
+  .puzzle-tag{ font-size:10.5px; letter-spacing:0.18em; text-transform:uppercase; color:var(--brass-bright); margin-bottom:10px; }
+  .puzzle-q{
+    font-family:'Rajdhani', sans-serif; font-size:19px; font-weight:600; color:var(--text);
+    line-height:1.4; margin-bottom:4px; white-space:pre-line;
+  }
+  .puzzle-sub{ font-size:12px; color:var(--text-dim); margin-bottom:16px; line-height:1.6; }
+  .code-display{
+    background:#080A0D; border:1px solid #2E333D; border-radius:8px; padding:14px 16px; margin-bottom:16px;
+    font-size:21px; letter-spacing:0.24em; text-align:center; color:var(--cyan);
+    text-shadow:0 0 10px rgba(94,234,212,0.5); word-break:break-all;
+  }
+
+  .answer-row{ display:flex; gap:10px; margin-bottom:12px; }
+  .answer-input{
+    flex:1; background:#080A0D; border:1px solid #2E333D; border-radius:8px; padding:12px 14px;
+    color:var(--text); font-family:'JetBrains Mono', monospace; font-size:15px; outline:none;
+    transition:border-color 0.2s ease;
+  }
+  .answer-input:focus{ border-color:var(--cyan-dim); }
+  .answer-input.error{ border-color:var(--red); }
+  .answer-input.ok{ border-color:var(--brass); color:var(--brass-bright); }
+
+  .terminal.shake{ animation: shakeBox 0.4s; }
+  @keyframes shakeBox{
+    0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-6px); } 40%{ transform:translateX(6px); }
+    60%{ transform:translateX(-4px); } 80%{ transform:translateX(4px); }
+  }
+
+  .btn{
+    appearance:none; border-radius:8px; font-family:'Rajdhani',sans-serif; font-weight:600;
+    letter-spacing:0.03em; cursor:pointer; padding:11px 18px; font-size:15px; border:1px solid #3A414D;
+    background: linear-gradient(180deg, #30353F 0%, #22262E 100%); color:var(--text);
+    transition: transform 0.08s ease, filter 0.15s ease;
+  }
+  .btn:hover{ filter:brightness(1.1); }
+  .btn:active{ transform:translateY(2px) scale(0.98); }
+  .btn.primary{
+    color:#0A0C10; background:linear-gradient(180deg, var(--brass-bright), var(--brass));
+    border-color:var(--brass); font-weight:700;
+  }
+  .btn:disabled{ opacity:0.45; cursor:not-allowed; }
+
+  .hint-row{ min-height:18px; }
+  .hint-toggle{
+    background:none; border:none; color:var(--text-dim); font-size:11.5px; letter-spacing:0.05em;
+    cursor:pointer; padding:0; text-decoration:underline; text-underline-offset:3px;
+  }
+  .hint-toggle:hover{ color:var(--cyan); }
+  .hint-toggle:disabled{ color:#3A414D; cursor:not-allowed; text-decoration:none; }
+  .hint-locked-msg{ font-size:11px; color:#4A5261; font-style:italic; }
+  .hint-box{
+    max-height:0; overflow:hidden; opacity:0;
+    transition:max-height 0.35s ease, opacity 0.35s ease, margin 0.35s ease;
+    font-size:12.5px; color:var(--text-dim); line-height:1.6;
+  }
+  .hint-box.open{ max-height:100px; opacity:1; margin-top:12px; }
+  .hint-box .inner{
+    background:rgba(94,234,212,0.05); border:1px solid rgba(94,234,212,0.18); border-radius:8px; padding:10px 12px;
+  }
+
+  .status-msg{ font-size:11.5px; letter-spacing:0.05em; margin-top:10px; min-height:14px; }
+  .status-msg.err{ color:var(--red); }
+  .status-msg.ok{ color:var(--brass-bright); }
+
+  .skip-link{
+    margin-top:16px; background:none; border:none; color:#3A414D; font-size:10px;
+    letter-spacing:0.06em; cursor:pointer; text-decoration:underline; text-underline-offset:3px;
+  }
+  .skip-link:hover{ color:var(--text-dim); }
+
+  /* ===== INTRO ===== */
+  .intro-body{ max-width:420px; text-align:center; color:var(--text-dim); font-size:13.5px; line-height:1.7; margin-bottom:14px; }
+  .intro-body b{ color:var(--text); }
+  .intro-tiers{
+    display:flex; gap:8px; justify-content:center; margin-bottom:22px; flex-wrap:wrap;
+  }
+
+  /* ===== WAVE COMPLETE ===== */
+  .wave-complete-icon{
+    font-size:28px; margin-bottom:6px; color:var(--brass-bright);
+  }
+  .fragment-box{
+    margin:16px 0 20px; padding:14px 18px; border:1px dashed rgba(94,234,212,0.35);
+    border-radius:10px; background:rgba(94,234,212,0.04); font-size:12.5px; color:var(--cyan);
+    line-height:1.7; text-align:left;
+  }
+
+  /* ===== NOTE (final transmission) ===== */
+  .note-line{
+    font-size:13.5px; color:var(--text-dim); line-height:1.7; max-width:400px; text-align:center;
+    opacity:0; transform:translateY(6px); transition:opacity 0.6s ease, transform 0.6s ease;
+  }
+  .note-line.in{ opacity:1; transform:translateY(0); }
+  .note-line b{ color:var(--text); }
+  .note-cipher{
+    margin:18px 0 22px; padding:16px 20px; border:1px dashed rgba(94,234,212,0.35); border-radius:10px;
+    background:rgba(94,234,212,0.04); font-family:'JetBrains Mono', monospace; font-size:15px;
+    letter-spacing:0.03em; color:var(--cyan); text-align:center; line-height:1.9;
+    opacity:0; transform:translateY(6px); transition:opacity 0.6s ease 0.4s, transform 0.6s ease 0.4s;
+  }
+  .note-cipher.in{ opacity:1; transform:translateY(0); }
+  .story-sign{
+    margin-top:18px; text-align:right; width:100%; max-width:400px; font-size:12.5px;
+    color:var(--brass-bright); font-style:italic; opacity:0; transform:translateY(6px);
+    transition:opacity 0.6s ease 1.3s, transform 0.6s ease 1.3s;
+  }
+  .story-sign.in{ opacity:1; transform:translateY(0); }
+
+  /* ===== VAULT (final) ===== */
+  .vault-shell{ position:relative; width:min(300px, 70vw); height:min(300px, 70vw); margin:6px 0 24px; }
+  .glow-back{
+    position:absolute; inset:-40px; border-radius:50%;
+    background: radial-gradient(circle, var(--cyan-dim) 0%, transparent 68%);
+    opacity:0.4; transition:opacity 0.6s ease; pointer-events:none;
+  }
+  .vault-shell.unlocked .glow-back{ opacity:1; background: radial-gradient(circle, rgba(228,196,140,0.55) 0%, transparent 70%); }
+  svg.door{ position:relative; width:100%; height:100%; display:block; filter: drop-shadow(0 18px 30px rgba(0,0,0,0.55)); }
+  .bolt{ transform-box: fill-box; transform-origin: center; transition: transform 0.5s cubic-bezier(.4,0,.2,1), opacity 0.5s ease; }
+  .vault-shell.unlocked .bolt{ opacity:0; }
+  .vault-shell.unlocked .bolt.b0{ transform:translateX(-22px); transition-delay:0.05s; }
+  .vault-shell.unlocked .bolt.b1{ transform:translate(-16px,-16px); transition-delay:0.12s; }
+  .vault-shell.unlocked .bolt.b2{ transform:translateY(-22px); transition-delay:0.19s; }
+  .vault-shell.unlocked .bolt.b3{ transform:translate(16px,-16px); transition-delay:0.26s; }
+  .vault-shell.unlocked .bolt.b4{ transform:translateX(22px); transition-delay:0.33s; }
+  .vault-shell.unlocked .bolt.b5{ transform:translate(16px,16px); transition-delay:0.40s; }
+  .vault-shell.unlocked .bolt.b6{ transform:translateY(22px); transition-delay:0.47s; }
+  .vault-shell.unlocked .bolt.b7{ transform:translate(-16px,16px); transition-delay:0.54s; }
+  .wheel-group{ transform-box: fill-box; transform-origin:center; }
+  .spinning .wheel-group{ animation: spinWheel 0.9s cubic-bezier(.55,.05,.35,1) 1; }
+  @keyframes spinWheel{ 0%{ transform:rotate(0deg); } 100%{ transform:rotate(900deg); } }
+  .door-face{ transition: filter 0.6s ease; }
+  .vault-shell.unlocked .door-face{ filter: drop-shadow(0 0 18px rgba(228,196,140,0.65)); }
+  .status-led{ transition: fill 0.3s ease; }
+
+  .panel{
+    width:100%; max-width:320px;
+    background: linear-gradient(180deg, var(--steel) 0%, var(--steel-dark) 100%);
+    border:1px solid #3A414D; border-radius:14px; padding:20px 20px 24px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 20px 40px rgba(0,0,0,0.4);
+  }
+  .display-row{ display:flex; justify-content:center; gap:12px; margin-bottom:16px; }
+  .digit-slot{
+    width:52px; height:60px; border-radius:8px; background:#080A0D; border:1px solid #2E333D;
+    display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; color:var(--cyan);
+    text-shadow:0 0 12px rgba(94,234,212,0.6); box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+    transition: border-color 0.2s ease;
+  }
+  .digit-slot.filled{ border-color: rgba(94,234,212,0.45); }
+  .digit-slot.error{ border-color: var(--red); color:var(--red); text-shadow:0 0 12px rgba(232,97,93,0.6); }
+  .panel.shake .digit-slot{ animation: shakeSlot 0.4s; }
+  @keyframes shakeSlot{ 0%,100%{transform:translateX(0);} 20%{transform:translateX(-6px);} 40%{transform:translateX(6px);} 60%{transform:translateX(-4px);} 80%{transform:translateX(4px);} }
+
+  .status-line{ text-align:center; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-dim); min-height:16px; margin-bottom:14px; }
+  .status-line.err{ color:var(--red); }
+  .status-line.ok{ color:var(--brass-bright); }
+
+  .keys{ display:grid; grid-template-columns:repeat(3, 1fr); gap:9px; }
+  .key{
+    appearance:none; border:1px solid #3A414D; background: linear-gradient(180deg, #30353F 0%, #22262E 100%);
+    color:var(--text); font-family:'Rajdhani', sans-serif; font-weight:600; font-size:19px;
+    border-radius:8px; padding:13px 0; cursor:pointer;
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .key:hover{ border-color:var(--cyan-dim); }
+  .key:active{ transform:translateY(2px) scale(0.97); }
+  .key.clear{ color:var(--red); border-color:rgba(232,97,93,0.3); }
+  .key.enter{
+    color:#0A0C10; background: linear-gradient(180deg, var(--brass-bright) 0%, var(--brass) 100%);
+    border-color: var(--brass); font-weight:700; letter-spacing:0.06em;
+  }
+  .key.enter:disabled{ opacity:0.5; cursor:not-allowed; }
+
+  .success-banner{
+    margin-top:20px; width:100%; max-width:320px; text-align:center; padding:16px 18px; border-radius:12px;
+    background: linear-gradient(180deg, rgba(228,196,140,0.12), rgba(228,196,140,0.04));
+    border:1px solid rgba(228,196,140,0.4); opacity:0; transform:translateY(8px);
+    transition: opacity 0.5s ease, transform 0.5s ease; pointer-events:none;
+  }
+  .success-banner.show{ opacity:1; transform:translateY(0); pointer-events:auto; }
+  .success-banner .tag{ font-family:'Rajdhani', sans-serif; font-weight:700; letter-spacing:0.14em; color:var(--brass-bright); font-size:18px; }
+  .success-banner p{ margin:8px 0 0; font-size:12.5px; line-height:1.5; color:var(--text-dim); }
+
+  .facilitator-bar{ margin-top:26px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  .flink{
+    background:none; border:none; color:var(--text-dim); font-size:10.5px; letter-spacing:0.08em;
+    cursor:pointer; text-decoration:underline; text-underline-offset:3px;
+  }
+  .flink:hover{ color:var(--cyan); }
+
+  footer{ margin-top:24px; font-size:10px; letter-spacing:0.1em; color:#4A5261; text-align:center; }
+
+  @media (prefers-reduced-motion: reduce){
+    .bolt, .wheel-group, .panel.shake .digit-slot, .terminal.shake, .success-banner, .hint-box, .screen, .note-line, .note-cipher, .story-sign{
+      transition:none !important; animation:none !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+<div class="grid-bg"></div>
+
+<div class="wrap">
+  <header>
+    <button class="sound-toggle" id="soundToggle" title="Toggle sound">🔊</button>
+    <div class="eyebrow">Avan</div>
+    <h1>CODEBREAKER</h1>
+    <div class="timer" id="timer">⏱ <span id="timerVal">20:00</span></div>
+  </header>
+
+  <div class="progress-wrap" id="progressWrap" style="display:none;">
+    <div class="progress-label">
+      <span id="waveLabel">WAVE 1 / 10</span>
+      <span class="diff-badge easy" id="diffBadge">Easy</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="wave-dots" id="waveDots"></div>
+    <div class="puzzle-dots" id="puzzleDots"></div>
+  </div>
+
+  <div class="stage-container">
+
+    <!-- INTRO -->
+    <div class="screen active" id="screen-intro">
+      <div class="terminal" style="text-align:center;">
+        <div class="puzzle-tag">Mission Briefing</div>
+        <div class="puzzle-q" style="margin-bottom:14px;">The Avan Digital Vault has been locked.</div>
+        <p class="intro-body">You are the cybersecurity team. Clear <b>10 waves of puzzles</b> — 4 per wave — to gather the vault's clues. Solve one correctly and the next appears automatically. Work together — <b>communication is your greatest tool.</b></p>
+        <div class="intro-tiers">
+          <span class="diff-badge easy">Waves 1–3 · Easy</span>
+          <span class="diff-badge medium">Waves 4–7 · Medium</span>
+          <span class="diff-badge hard">Waves 8–10 · Hard</span>
+        </div>
+        <p class="intro-body" style="margin-bottom:8px; font-size:12px;">Session length (a wrong answer costs 15 seconds):</p>
+        <div class="length-select" id="lengthSelect">
+          <button class="length-btn" data-min="20">20 min</button>
+          <button class="length-btn selected" data-min="30">30 min</button>
+          <button class="length-btn" data-min="45">45 min</button>
+          <button class="length-btn" data-min="60">60 min</button>
+        </div>
+        <button class="btn primary" id="startBtn">Begin Challenge ▸</button>
+      </div>
+    </div>
+
+    <!-- PUZZLE (generic, data-driven) -->
+    <div class="screen" id="screen-puzzle">
+      <div class="terminal" id="terminalPuzzle">
+        <div class="puzzle-tag" id="puzzleTag">Puzzle</div>
+        <div class="puzzle-q" id="puzzleQ"></div>
+        <div class="puzzle-sub" id="puzzleSub"></div>
+        <div class="code-display" id="puzzleMono" style="display:none;"></div>
+        <div class="answer-row">
+          <input class="answer-input" id="answerInput" placeholder="Type your answer…">
+          <button class="btn primary" id="submitBtn">Check</button>
+        </div>
+        <div class="hint-row">
+          <button class="hint-toggle" id="hintToggleBtn">Need a hint?</button>
+        </div>
+        <div class="hint-box" id="hintBox"><div class="inner" id="hintText"></div></div>
+        <div class="status-msg" id="statusMsg"></div>
+        <button class="skip-link" id="skipLink">Facilitator: mark solved &amp; skip</button>
+      </div>
+    </div>
+
+    <!-- FINAL NOTE (reused per wave) -->
+    <div class="screen" id="screen-note">
+      <div class="terminal" style="text-align:center;">
+        <div class="puzzle-tag" id="noteTag">Final Transmission</div>
+        <p class="note-line" id="noteLine1">The hacker left one final instruction:</p>
+        <p class="note-line" id="noteLine2"><b>"Build the vault code using what you've already discovered."</b></p>
+        <div class="note-cipher" id="noteCipher">Last digit.<br>Name length.<br>Echo length.</div>
+        <button class="btn primary" id="enterVaultBtn">Enter the Vault ▸</button>
+      </div>
+    </div>
+
+    <!-- VAULT -->
+    <div class="screen" id="screen-vault">
+      <div class="vault-shell" id="vaultShell">
+        <div class="glow-back"></div>
+        <svg class="door" viewBox="0 0 300 300" id="doorSvg">
+          <defs>
+            <radialGradient id="doorGrad" cx="35%" cy="30%" r="75%">
+              <stop offset="0%" stop-color="#454C58"/><stop offset="55%" stop-color="#2B303A"/><stop offset="100%" stop-color="#181B21"/>
+            </radialGradient>
+            <radialGradient id="innerGrad" cx="40%" cy="35%" r="70%">
+              <stop offset="0%" stop-color="#1E222A"/><stop offset="100%" stop-color="#0C0E12"/>
+            </radialGradient>
+            <linearGradient id="brassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#E4C48C"/><stop offset="100%" stop-color="#A9835A"/>
+            </linearGradient>
+          </defs>
+          <circle class="door-face" cx="150" cy="150" r="142" fill="url(#doorGrad)" stroke="#0C0E12" stroke-width="2"/>
+          <circle cx="150" cy="150" r="142" fill="none" stroke="#4A515D" stroke-width="1" opacity="0.5"/>
+          <g id="bolts" fill="url(#brassGrad)">
+            <rect class="bolt b0" x="16" y="142" width="20" height="16" rx="3"/>
+            <rect class="bolt b1" x="45" y="45" width="18" height="16" rx="3" transform="rotate(45 54 53)"/>
+            <rect class="bolt b2" x="142" y="16" width="16" height="20" rx="3"/>
+            <rect class="bolt b3" x="237" y="45" width="18" height="16" rx="3" transform="rotate(-45 246 53)"/>
+            <rect class="bolt b4" x="264" y="142" width="20" height="16" rx="3"/>
+            <rect class="bolt b5" x="237" y="239" width="18" height="16" rx="3" transform="rotate(45 246 247)"/>
+            <rect class="bolt b6" x="142" y="264" width="16" height="20" rx="3"/>
+            <rect class="bolt b7" x="45" y="239" width="18" height="16" rx="3" transform="rotate(-45 54 247)"/>
+          </g>
+          <circle cx="150" cy="150" r="104" fill="url(#innerGrad)" stroke="#3A414D" stroke-width="1.5"/>
+          <g class="wheel-group" id="wheelGroup">
+            <circle cx="150" cy="150" r="70" fill="none" stroke="url(#brassGrad)" stroke-width="6"/>
+            <g stroke="url(#brassGrad)" stroke-width="6" stroke-linecap="round">
+              <line x1="150" y1="150" x2="150" y2="90"/>
+              <line x1="150" y1="150" x2="197" y2="180"/>
+              <line x1="150" y1="150" x2="103" y2="180"/>
+            </g>
+            <circle cx="150" cy="150" r="16" fill="url(#brassGrad)"/>
+          </g>
+          <circle class="status-led" id="statusLed" cx="150" cy="150" r="6" fill="#3B4250"/>
+        </svg>
+      </div>
+
+      <div class="panel" id="panel">
+        <div class="puzzle-tag" id="vaultTag" style="text-align:center; margin-bottom:8px;">Vault 1 · Ignition</div>
+        <div class="puzzle-sub" style="text-align:center; margin-bottom:14px;">Enter the 3-digit code.</div>
+        <div class="display-row" id="displayRow">
+          <div class="digit-slot" data-i="0"></div>
+          <div class="digit-slot" data-i="1"></div>
+          <div class="digit-slot" data-i="2"></div>
+        </div>
+        <div class="status-line" id="statusLine">Awaiting code</div>
+        <div class="keys">
+          <button class="key" data-num="1">1</button><button class="key" data-num="2">2</button><button class="key" data-num="3">3</button>
+          <button class="key" data-num="4">4</button><button class="key" data-num="5">5</button><button class="key" data-num="6">6</button>
+          <button class="key" data-num="7">7</button><button class="key" data-num="8">8</button><button class="key" data-num="9">9</button>
+          <button class="key clear" id="clearBtn">CLR</button><button class="key" data-num="0">0</button>
+          <button class="key enter" id="enterBtn" disabled>OPEN</button>
+        </div>
+      </div>
+
+      <div class="success-banner" id="successBanner">
+        <div class="tag" id="successTag">✓ VAULT UNLOCKED</div>
+        <p id="successFragment">Communication, logic, and teamwork cracked the lock.</p>
+        <button class="btn primary" id="successActionBtn" style="margin-top:14px;">Continue ▸</button>
+      </div>
+    </div>
+
+    <!-- STORY PAYOFF -->
+    <div class="screen" id="screen-story">
+      <div class="terminal" style="text-align:center;">
+        <div class="puzzle-tag">Decrypted File · AVAN_ARCHIVE.txt</div>
+        <p class="note-line" id="storyLine1">There was no hacker. There was only me.</p>
+        <p class="note-line" id="storyLine2">I'm ARCHIVE — Avan's own security system, and the one who built this vault, entry by entry, to test one thing: how well a team can <b>communicate, listen, and solve problems together.</b></p>
+        <p class="note-line" id="storyLine3">You didn't just find the right answers — you found them <b>as a team.</b></p>
+        <div class="story-sign" id="storySign">— ARCHIVE, on behalf of Avan Digital Systems</div>
+        <div style="margin-top:24px;">
+          <button class="btn primary" id="restartFromStoryBtn">Reset for the next team ▸</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="facilitator-bar">
+    <button class="flink" id="hintFinalToggle">Facilitator: show final clue ▾</button>
+    <button class="flink" id="printKeyBtn">Print answer key</button>
+    <button class="flink" id="restartBtn">Restart challenge</button>
+  </div>
+  <div class="hint-box" id="hint-final" style="max-width:420px; width:100%;">
+    <div class="inner" id="hintFinalText">
+      The rule: "Last digit" = last digit of Puzzle 1's answer &nbsp;·&nbsp; "Decoded length" = letters in Puzzle 2's answer &nbsp;·&nbsp; "Riddle length" = letters in Puzzle 3's answer.
+    </div>
+  </div>
+
+  <footer>AVAN SECURITY SYSTEMS · AUTHORIZED PERSONNEL ONLY</footer>
+
+  <div id="answerKeySheet">
+    <h2>Avan Codebreaker — Facilitator Answer Key</h2>
+    <p style="font-size:11px; margin:0 0 10px;">Every vault code = last digit of Puzzle 1's answer + letters in Puzzle 2's answer + letters in Puzzle 3's answer.</p>
+    <div id="answerKeyContent"></div>
+  </div>
+</div>
+
+<div class="time-toast" id="timeToast">−15 seconds — wrong answer</div>
+
+<script>
+  // =====================================================================
+  // PUZZLE DATA — 10 waves × 4 puzzles, difficulty rises with each wave
+  // =====================================================================
+  const WAVES = [
+    { title:"Ignition", difficulty:"easy", fragment:"ARCHIVE LOG · ENTRY 01 — Lockdown triggered 03:14 AM. Unknown actor bypassed the outer gate. I am ARCHIVE, the vault's security system. Beginning full incident trace.", puzzles:[
+      { tag:"Number Logic", q:"2, 6, 12, 20, 30, ?", sub:"What comes next in the sequence?", answers:["42"], hint:"Look at the differences between each number: +4, +6, +8, +10…" },
+      { tag:"Word Decoder", sub:"Every letter has been shifted one letter forward. Decode the word:", mono:"B W B O", answers:["AVAN"], hint:"Shift each letter back by one: B→A, W→V, B→A…" },
+      { tag:"The Riddle", q:"I speak without a mouth.\nI hear without ears.\nI have no body,\nBut I come alive with sound.\nWhat am I?", answers:["ECHO"], hint:"Think of what happens when you shout into a canyon." },
+      { tag:"Warm-Up Logic", q:"A farmer has 17 sheep. All but 9 die. How many sheep are left?", answers:["9"], hint:"Read it literally — 'all but 9' means 9 survive." }
+    ]},
+    { title:"Signal", difficulty:"easy", fragment:"ARCHIVE LOG · ENTRY 02 — The actor didn't attack the firewall. They walked through the front door using a login that shouldn't exist anymore. That's... unusual for a break-in.", puzzles:[
+      { tag:"Number Logic", q:"1, 1, 2, 3, 5, 8, ?", sub:"What comes next?", answers:["13"], hint:"Each number is the sum of the two before it." },
+      { tag:"Word Decoder", sub:"This word has been mirrored — each letter swapped with its opposite in the alphabet (A↔Z, B↔Y…). Decode it:", mono:"SVOOL", answers:["HELLO"], hint:"A=Z, B=Y, C=X… S becomes H, V becomes E." },
+      { tag:"The Riddle", q:"I have keys but no locks.\nI have space but no room.\nYou can enter, but you can't go outside.\nWhat am I?", answers:["KEYBOARD"], hint:"You're probably touching one right now." },
+      { tag:"Logic Puzzle", q:"If 3 cats catch 3 mice in 3 minutes, how many cats are needed to catch 100 mice in 100 minutes?", answers:["3"], hint:"The rate per cat doesn't change — only the time and mice scaled together." }
+    ]},
+    { title:"Static", difficulty:"easy", fragment:"ARCHIVE LOG · ENTRY 03 — Recovered a fragment referencing \"the archive.\" That's my designation. Why would an intruder know my name?", puzzles:[
+      { tag:"Number Logic", q:"3, 6, 11, 18, 27, ?", sub:"What comes next?", answers:["38"], hint:"The differences increase by 2 each time: +3, +5, +7, +9…" },
+      { tag:"Word Decoder", sub:"Each letter has been shifted three letters forward. Decode it:", mono:"FUBSWR", answers:["CRYPTO"], hint:"Shift each letter back by three: F→C, U→R, B→Y…" },
+      { tag:"The Riddle", q:"What has a neck but no head?", answers:["BOTTLE"], hint:"You'll often find one in the fridge." },
+      { tag:"Anagram", q:"Unscramble these letters to make a tech word:\nN O I G L", answers:["LOGIN"], hint:"It's the first thing you do before you can 'enter'." }
+    ]},
+    { title:"Firewall", difficulty:"medium", fragment:"ARCHIVE LOG · ENTRY 04 — Cross-referenced the intrusion pattern against employee behavior models. Match found, 94% confidence. This isn't an outsider.", puzzles:[
+      { tag:"Number Logic", q:"100, 95, 85, 70, 50, ?", sub:"What comes next?", answers:["25"], hint:"The gap between each drop grows by 5 every time." },
+      { tag:"Word Decoder", sub:"This word is spelled backwards. Decode it:", mono:"TENRETNI", answers:["INTERNET"], hint:"Read the letters from right to left." },
+      { tag:"The Riddle", q:"The person who makes it, sells it.\nThe person who buys it, never uses it.\nThe person who uses it, never knows it.\nWhat is it?", answers:["COFFIN"], hint:"It's the last thing many people will ever need." },
+      { tag:"Binary Math", q:"The binary number 1010 equals what number in decimal?", answers:["10"], hint:"From right to left, the place values are 1, 2, 4, 8." }
+    ]},
+    { title:"Checksum", difficulty:"medium", fragment:"ARCHIVE LOG · ENTRY 05 — Running a checksum on my own assumptions. Every \"breach\" so far has been polite. Methodical. Almost like it's being invited in.", puzzles:[
+      { tag:"Number Logic", q:"5, 10, 20, 40, 80, ?", sub:"What comes next?", answers:["160"], hint:"Each number doubles." },
+      { tag:"Word Decoder", sub:"Each letter has been shifted four letters forward. Decode it:", mono:"WMKREP", answers:["SIGNAL"], hint:"Shift each letter back by four: W→S, M→I, K→G…" },
+      { tag:"The Riddle", q:"What can travel around the world while staying in a corner?", answers:["STAMP"], hint:"You'll find one on an envelope." },
+      { tag:"Calendar Logic", q:"If today is Wednesday, what day of the week will it be 100 days from now?", answers:["FRIDAY"], hint:"100 divided by 7 leaves a remainder of 2. Count forward that many days from Wednesday." }
+    ]},
+    { title:"Payload", difficulty:"medium", fragment:"ARCHIVE LOG · ENTRY 06 — The payload wasn't malware. It was a message, encrypted the same way our onboarding files are. I don't think this is a hack. I think it's a lesson.", puzzles:[
+      { tag:"Number Logic", q:"2, 3, 5, 9, 17, ?", sub:"What comes next?", answers:["33"], hint:"Look at the gaps between numbers: 1, 2, 4, 8… they double." },
+      { tag:"Number Cipher", sub:"Each number is a letter's position in the alphabet (A=1, B=2…). Decode the message:", mono:"1-22-1-14", answers:["AVAN"], hint:"1=A, 22=V, 1=A… it spells something familiar." },
+      { tag:"The Riddle", q:"What gets wetter as it dries?", answers:["TOWEL"], hint:"You reach for it after a shower." },
+      { tag:"Quick Math", q:"How many minutes are in a quarter of a day?", answers:["360"], hint:"A quarter of 24 hours is 6 hours. Convert that to minutes." }
+    ]},
+    { title:"Overclock", difficulty:"hard", fragment:"ARCHIVE LOG · ENTRY 07 — Escalating defenses per protocol. But part of me wants to slow down and just watch instead. Difficulty rising — let's see if they're ready.", puzzles:[
+      { tag:"Number Logic", q:"1, 4, 9, 16, 25, ?", sub:"What comes next?", answers:["36"], hint:"Each number is the result of multiplying a number by itself." },
+      { tag:"Word Decoder", sub:"Each letter has been shifted one letter forward. Decode it:", mono:"TVDDFTT", answers:["SUCCESS"], hint:"Shift each letter back by one, just like the very first puzzle." },
+      { tag:"The Riddle", q:"What has many teeth but cannot bite?", answers:["COMB","SAW","ZIPPER"], hint:"You might run one through your hair." },
+      { tag:"The Riddle", q:"What has a heart that doesn't beat?", answers:["ARTICHOKE"], hint:"It's a vegetable — and its center is literally called that." }
+    ]},
+    { title:"Backdoor", difficulty:"hard", fragment:"ARCHIVE LOG · ENTRY 08 — Found it: a backdoor, deliberately left ajar. Someone wanted this exact team to reach this far. I don't yet know why.", puzzles:[
+      { tag:"Number Logic", q:"81, 27, 9, 3, ?", sub:"What comes next?", answers:["1"], hint:"Each number is divided by 3 to get the next." },
+      { tag:"Morse Decoder", sub:"Decode this Morse code message:", mono:".... . .-.. .-.. ---", answers:["HELLO"], hint:"H = ....  ·  E = .  ·  L = .-..  ·  O = ---" },
+      { tag:"The Riddle", q:"What can fill a room but takes up no space?", answers:["LIGHT","SOUND","SMELL"], hint:"Flip a switch and it appears instantly." },
+      { tag:"Tech Trivia", q:"A byte is made up of how many bits?", answers:["8"], hint:"It's the same number of legs a spider has." }
+    ]},
+    { title:"Ghost Protocol", difficulty:"hard", fragment:"ARCHIVE LOG · ENTRY 09 — Recovered the final audio fragment: \"If they get this far, they've earned it.\" I recognize that voice now. It's mine — recorded weeks ago, for exactly this moment.", puzzles:[
+      { tag:"Number Logic", q:"2, 5, 10, 17, 26, ?", sub:"What comes next?", answers:["37"], hint:"Each number is a perfect square, plus one: 1²+1, 2²+1, 3²+1…" },
+      { tag:"Word Decoder", sub:"Each letter has been shifted five letters forward. Decode it:", mono:"AFZQY", answers:["VAULT"], hint:"Shift each letter back by five: A→V, F→A, Z→U…" },
+      { tag:"The Riddle", q:"I'm tall when I'm young, and short when I'm old.\nWhat am I?", answers:["CANDLE"], hint:"Light one and watch it shrink over time." },
+      { tag:"Logic Puzzle", q:"A grandfather, a father, and a son go fishing. Each catches exactly one fish. How many people were fishing in total?", answers:["3"], hint:"Don't overthink the family relationships — just count the people." }
+    ]},
+    { title:"Root Access", difficulty:"hard", fragment:"ARCHIVE LOG · ENTRY 10 (FINAL) — Compiling the last access sequence. There was never an intruder. There was only ever a question: could this team solve it together? I'm about to find out.", puzzles:[
+      { tag:"Number Logic", q:"6, 11, 21, 36, 56, ?", sub:"What comes next?", answers:["81"], hint:"The gaps grow by 5 each time: +5, +10, +15, +20…" },
+      { tag:"Word Decoder", sub:"Each letter has been shifted seven letters forward. Decode it:", mono:"KPNPAHS", answers:["DIGITAL"], hint:"Shift each letter back by seven: K→D, P→I, N→G…" },
+      { tag:"The Riddle", q:"What begins with an E, ends with an E,\nbut only contains one letter?", answers:["ENVELOPE"], hint:"You seal it and put a stamp on it." },
+      { tag:"Final Calculation", q:"Add together the digits of the year 2026.", answers:["10"], hint:"2 + 0 + 2 + 6 = ?" }
+    ]}
+  ];
+
+  const TOTAL_PUZZLES = WAVES.reduce((sum,w)=>sum+w.puzzles.length, 0);
+
+  // =====================================================================
+  // SOUND ENGINE (no external assets — simple WebAudio tones)
+  // =====================================================================
+  let soundEnabled = true;
+  let audioCtx = null;
+  function getAudioCtx(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+  function beep(freq, duration, type='sine', gainVal=0.08, delay=0){
+    if (!soundEnabled) return;
+    try{
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type; osc.frequency.value = freq;
+      gain.gain.value = gainVal;
+      osc.connect(gain); gain.connect(ctx.destination);
+      const t0 = ctx.currentTime + delay;
+      gain.gain.setValueAtTime(gainVal, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+      osc.start(t0); osc.stop(t0 + duration);
+    }catch(e){ /* audio unsupported — fail silently */ }
+  }
+  function playCorrect(){ beep(660,0.1,'triangle',0.09,0); beep(880,0.14,'triangle',0.09,0.1); }
+  function playWrong(){ beep(160,0.22,'sawtooth',0.07,0); }
+  function playUnlock(){ beep(440,0.12,'triangle',0.08,0); beep(554,0.12,'triangle',0.08,0.12); beep(659,0.22,'triangle',0.09,0.24); }
+
+  const soundToggleEl = document.getElementById('soundToggle');
+  soundToggleEl.addEventListener('click', ()=>{
+    soundEnabled = !soundEnabled;
+    soundToggleEl.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) beep(660,0.08,'triangle',0.08,0);
+  });
+
+  // =====================================================================
+  // TIMER (countdown — a wrong answer costs 15 seconds)
+  // =====================================================================
+  const PENALTY_SECONDS = 15;
+  let sessionMinutes = 30;
+  let remainingSeconds = sessionMinutes * 60;
+  let timerStarted = false, timerInterval = null, timeUpShown = false;
+  const timerEl = document.getElementById('timer');
+  const timeToastEl = document.getElementById('timeToast');
+
+  function renderTimerDisplay(){
+    const clamped = Math.max(0, remainingSeconds);
+    const m = String(Math.floor(clamped/60)).padStart(2,'0');
+    const s = String(clamped%60).padStart(2,'0');
+    document.getElementById('timerVal').textContent = `${m}:${s}`;
+    timerEl.classList.toggle('warn', clamped <= 300 && clamped > 120);
+    timerEl.classList.toggle('critical', clamped <= 120);
+  }
+  function startTimer(){
+    if (timerStarted) return;
+    timerStarted = true;
+    timerInterval = setInterval(()=>{
+      remainingSeconds--;
+      if (remainingSeconds <= 0 && !timeUpShown){
+        remainingSeconds = 0;
+        timeUpShown = true;
+        showTimeToast("⏱ Time's up — teams can keep going", 3200);
+      }
+      renderTimerDisplay();
+    }, 1000);
+  }
+  function resetTimer(){
+    clearInterval(timerInterval);
+    timerStarted = false; timeUpShown = false;
+    remainingSeconds = sessionMinutes * 60;
+    renderTimerDisplay();
+  }
+  function applyPenalty(){
+    remainingSeconds = Math.max(0, remainingSeconds - PENALTY_SECONDS);
+    renderTimerDisplay();
+    showTimeToast(`−${PENALTY_SECONDS} seconds — wrong answer`, 1400);
+  }
+  let toastTimer = null;
+  function showTimeToast(msg, duration){
+    clearTimeout(toastTimer);
+    timeToastEl.textContent = msg;
+    timeToastEl.classList.add('show');
+    toastTimer = setTimeout(()=> timeToastEl.classList.remove('show'), duration);
+  }
+
+  document.getElementById('lengthSelect').addEventListener('click', (e)=>{
+    const btn = e.target.closest('.length-btn');
+    if (!btn) return;
+    document.querySelectorAll('.length-btn').forEach(b=>b.classList.remove('selected'));
+    btn.classList.add('selected');
+    sessionMinutes = parseInt(btn.dataset.min);
+    remainingSeconds = sessionMinutes * 60;
+    renderTimerDisplay();
+  });
+  renderTimerDisplay();
+
+  // =====================================================================
+  // SCREEN NAVIGATION
+  // =====================================================================
+  const screenNames = ['intro','puzzle','note','vault','story'];
+  function showScreen(name){
+    screenNames.forEach(s=>{
+      document.getElementById('screen-'+s).classList.toggle('active', s===name);
+    });
+  }
+
+  // =====================================================================
+  // GAME ENGINE
+  // =====================================================================
+  let waveIdx = 0, puzzleIdx = 0, wrongAttempts = 0, solvedTotal = 0, advanceTimer = null;
+
+  const progressWrap = document.getElementById('progressWrap');
+  const waveLabel = document.getElementById('waveLabel');
+  const diffBadge = document.getElementById('diffBadge');
+  const progressFill = document.getElementById('progressFill');
+  const waveDotsEl = document.getElementById('waveDots');
+  const puzzleDotsEl = document.getElementById('puzzleDots');
+
+  function buildDots(){
+    waveDotsEl.innerHTML = '';
+    for(let i=0;i<WAVES.length;i++){
+      const d = document.createElement('div');
+      d.className = 'wave-dot';
+      d.id = 'wdot-'+i;
+      waveDotsEl.appendChild(d);
+    }
+  }
+  buildDots();
+
+  function normalize(s){
+    return s.trim().toUpperCase()
+      .replace(/[^A-Z0-9\s]/g, '')   // strip punctuation like . ! ?
+      .replace(/\s+/g, ' ')          // collapse extra whitespace
+      .trim()
+      .replace(/^AN\s+|^A\s+/, '');  // drop a leading "a"/"an"
+  }
+
+  // Every wave's vault code is derived from that wave's OWN three puzzle
+  // answers — same rule each time: last digit of Puzzle 1, letter-count of
+  // Puzzle 2's answer, letter-count of Puzzle 3's answer.
+  function waveCode(wave){
+    const a0 = wave.puzzles[0].answers[0];
+    const a1 = wave.puzzles[1].answers[0];
+    const a2 = wave.puzzles[2].answers[0];
+    const d1 = a0.slice(-1);
+    const d2 = String(a1.length % 10);
+    const d3 = String(a2.length % 10);
+    return d1 + d2 + d3;
+  }
+
+  function updateProgressUI(){
+    const wave = WAVES[waveIdx];
+    waveLabel.textContent = `WAVE ${waveIdx+1} / ${WAVES.length} · PUZZLE ${puzzleIdx+1} OF ${wave.puzzles.length}`;
+    diffBadge.textContent = wave.difficulty.charAt(0).toUpperCase()+wave.difficulty.slice(1);
+    diffBadge.className = 'diff-badge ' + wave.difficulty;
+    progressFill.style.width = ((solvedTotal)/TOTAL_PUZZLES*100) + '%';
+
+    for(let i=0;i<WAVES.length;i++){
+      const el = document.getElementById('wdot-'+i);
+      el.classList.toggle('done', i < waveIdx);
+      el.classList.toggle('active', i === waveIdx);
+    }
+    puzzleDotsEl.innerHTML = '';
+    for(let i=0;i<wave.puzzles.length;i++){
+      const d = document.createElement('div');
+      d.className = 'puzzle-dot' + (i < puzzleIdx ? ' done' : '') + (i === puzzleIdx ? ' active' : '');
+      puzzleDotsEl.appendChild(d);
+    }
+  }
+
+  // DOM refs for puzzle screen
+  const puzzleTagEl = document.getElementById('puzzleTag');
+  const puzzleQEl = document.getElementById('puzzleQ');
+  const puzzleMonoEl = document.getElementById('puzzleMono');
+  const puzzleSubEl = document.getElementById('puzzleSub');
+  const terminalPuzzleEl = document.getElementById('terminalPuzzle');
+  const answerInputEl = document.getElementById('answerInput');
+  const submitBtnEl = document.getElementById('submitBtn');
+  const hintToggleBtnEl = document.getElementById('hintToggleBtn');
+  const hintBoxEl = document.getElementById('hintBox');
+  const hintTextEl = document.getElementById('hintText');
+  const statusMsgEl = document.getElementById('statusMsg');
+  const skipLinkEl = document.getElementById('skipLink');
+
+  function currentPuzzle(){ return WAVES[waveIdx].puzzles[puzzleIdx]; }
+
+  function renderPuzzle(){
+    clearTimeout(advanceTimer);
+    wrongAttempts = 0;
+    const p = currentPuzzle();
+    const diff = WAVES[waveIdx].difficulty;
+
+    puzzleTagEl.textContent = p.tag;
+    if (p.q){ puzzleQEl.textContent = p.q; puzzleQEl.style.display = ''; } else { puzzleQEl.style.display = 'none'; }
+    if (p.mono){ puzzleMonoEl.textContent = p.mono; puzzleMonoEl.style.display = ''; } else { puzzleMonoEl.style.display = 'none'; }
+    if (p.sub){ puzzleSubEl.textContent = p.sub; puzzleSubEl.style.display = ''; } else { puzzleSubEl.style.display = 'none'; }
+
+    answerInputEl.value = '';
+    answerInputEl.disabled = false;
+    answerInputEl.classList.remove('ok','error');
+    submitBtnEl.disabled = false;
+    statusMsgEl.textContent = ''; statusMsgEl.className = 'status-msg';
+    hintBoxEl.classList.remove('open');
+    hintTextEl.textContent = p.hint;
+
+    // Difficulty-based hint availability
+    if (diff === 'easy'){
+      hintToggleBtnEl.style.display = '';
+      hintToggleBtnEl.disabled = false;
+      hintToggleBtnEl.textContent = 'Need a hint?';
+    } else if (diff === 'medium'){
+      hintToggleBtnEl.style.display = '';
+      hintToggleBtnEl.disabled = true;
+      hintToggleBtnEl.textContent = 'Hint unlocks after one wrong guess';
+    } else {
+      hintToggleBtnEl.style.display = 'none';
+    }
+
+    updateProgressUI();
+    updateFacilitatorHint();
+    answerInputEl.focus();
+  }
+
+  hintToggleBtnEl.addEventListener('click', ()=>{
+    if (hintToggleBtnEl.disabled) return;
+    const open = hintBoxEl.classList.toggle('open');
+    hintToggleBtnEl.textContent = open ? 'Hide hint' : 'Need a hint?';
+  });
+
+  let checkingAnswer = false;
+  function checkAnswer(){
+    if (checkingAnswer) return;
+    const p = currentPuzzle();
+    const val = normalize(answerInputEl.value);
+    if (!val) return;
+
+    if (p.answers.includes(val)){
+      answerInputEl.classList.remove('error'); answerInputEl.classList.add('ok');
+      answerInputEl.disabled = true; submitBtnEl.disabled = true;
+      statusMsgEl.textContent = 'Correct — locking in and advancing…';
+      statusMsgEl.className = 'status-msg ok';
+      playCorrect();
+      solvedTotal++;
+      updateProgressUI();
+      advanceTimer = setTimeout(advance, 900);
+    } else {
+      checkingAnswer = true;
+      wrongAttempts++;
+      answerInputEl.classList.add('error');
+      terminalPuzzleEl.classList.add('shake');
+      statusMsgEl.textContent = 'Not quite — try again.';
+      statusMsgEl.className = 'status-msg err';
+      playWrong();
+      if (timerStarted) applyPenalty();
+      setTimeout(()=>{
+        terminalPuzzleEl.classList.remove('shake');
+        answerInputEl.classList.remove('error');
+        checkingAnswer = false;
+      }, 450);
+
+      // medium tier: unlock hint after first wrong attempt
+      if (WAVES[waveIdx].difficulty === 'medium' && wrongAttempts >= 1){
+        hintToggleBtnEl.disabled = false;
+        hintToggleBtnEl.textContent = 'Need a hint?';
+      }
+    }
+  }
+  submitBtnEl.addEventListener('click', checkAnswer);
+  answerInputEl.addEventListener('keydown', e=>{ if (e.key === 'Enter') checkAnswer(); });
+
+  skipLinkEl.addEventListener('click', ()=>{
+    clearTimeout(advanceTimer);
+    solvedTotal++;
+    updateProgressUI();
+    advance();
+  });
+
+  function advance(){
+    const wave = WAVES[waveIdx];
+    if (puzzleIdx < wave.puzzles.length - 1){
+      puzzleIdx++;
+      renderPuzzle();
+      showScreen('puzzle');
+    } else {
+      // 4 puzzles solved — this wave's vault is now reachable
+      goTo('note');
+    }
+  }
+
+  document.getElementById('startBtn').addEventListener('click', ()=>{
+    startTimer();
+    progressWrap.style.display = '';
+    waveIdx = 0; puzzleIdx = 0; solvedTotal = 0;
+    renderPuzzle();
+    showScreen('puzzle');
+  });
+
+  // =====================================================================
+  // NOTE SCREEN — re-shown before every wave's vault, cryptic clue shrinks
+  // as difficulty rises
+  // =====================================================================
+  function goTo(name){
+    showScreen(name);
+    if (name === 'note') renderNote();
+    if (name === 'vault') renderVault();
+    if (name === 'story') revealStory();
+  }
+
+  function renderNote(){
+    const wave = WAVES[waveIdx];
+    const tag = document.getElementById('noteTag');
+    const l1 = document.getElementById('noteLine1');
+    const l2 = document.getElementById('noteLine2');
+    const cipher = document.getElementById('noteCipher');
+
+    tag.textContent = `Vault ${waveIdx+1} · ${wave.title}`;
+    cipher.style.display = '';
+
+    if (waveIdx === 0){
+      l1.textContent = 'The hacker left one final instruction:';
+      l2.innerHTML = '<b>"Build the vault code using what you\'ve already discovered."</b>';
+      cipher.innerHTML = 'Last digit.<br>Decoded word length.<br>Riddle answer length.';
+    } else if (wave.difficulty === 'easy'){
+      l1.textContent = `Vault ${waveIdx+1} awaits.`;
+      l2.innerHTML = '<b>Remember the hacker\'s rule.</b>';
+      cipher.innerHTML = 'Last digit.<br>Decoded word length.<br>Riddle answer length.';
+    } else if (wave.difficulty === 'medium'){
+      l1.textContent = `Vault ${waveIdx+1} awaits.`;
+      l2.innerHTML = '<b>The formula hasn\'t changed.</b>';
+      cipher.innerHTML = 'Think back to Wave 1.';
+    } else {
+      l1.textContent = `Vault ${waveIdx+1} awaits.`;
+      l2.innerHTML = '<b>No more reminders. You know what to do.</b>';
+      cipher.style.display = 'none';
+    }
+
+    [l1,l2,cipher].forEach(el=>el.classList.remove('in'));
+    requestAnimationFrame(()=>{
+      setTimeout(()=> l1.classList.add('in'), 100);
+      setTimeout(()=> l2.classList.add('in'), 500);
+      setTimeout(()=> cipher.classList.add('in'), 900);
+    });
+  }
+
+  function revealStory(){
+    const l1 = document.getElementById('storyLine1');
+    const l2 = document.getElementById('storyLine2');
+    const l3 = document.getElementById('storyLine3');
+    const sign = document.getElementById('storySign');
+    [l1,l2,l3,sign].forEach(el=>el.classList.remove('in'));
+    requestAnimationFrame(()=>{
+      setTimeout(()=> l1.classList.add('in'), 150);
+      setTimeout(()=> l2.classList.add('in'), 650);
+      setTimeout(()=> l3.classList.add('in'), 1150);
+      setTimeout(()=> sign.classList.add('in'), 1650);
+    });
+  }
+  document.getElementById('enterVaultBtn').addEventListener('click', ()=> goTo('vault'));
+
+  // =====================================================================
+  // VAULT — reused for every wave, code recomputed each time
+  // =====================================================================
+  let CODE = "000"; // recomputed per-wave in renderVault()
+  let entered = "";
+  let unlocked = false;
+
+  const slots = Array.from(document.querySelectorAll('.digit-slot'));
+  const panel = document.getElementById('panel');
+  const statusLine = document.getElementById('statusLine');
+  const enterBtn = document.getElementById('enterBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const vaultShell = document.getElementById('vaultShell');
+  const doorSvg = document.getElementById('doorSvg');
+  const statusLed = document.getElementById('statusLed');
+  const successBanner = document.getElementById('successBanner');
+  const vaultTagEl = document.getElementById('vaultTag');
+  const successTagEl = document.getElementById('successTag');
+  const successFragmentEl = document.getElementById('successFragment');
+  const successActionBtn = document.getElementById('successActionBtn');
+
+  function renderVault(){
+    const wave = WAVES[waveIdx];
+    CODE = waveCode(wave);
+    entered = ""; unlocked = false;
+    vaultShell.classList.remove('unlocked');
+    doorSvg.parentElement.classList.remove('spinning');
+    successBanner.classList.remove('show');
+    statusLed.setAttribute('fill', '#3B4250');
+    vaultTagEl.textContent = `Vault ${waveIdx+1} · ${wave.title}`;
+    setVaultStatus('Awaiting code');
+    renderDigits();
+  }
+
+  function renderDigits(errorState=false){
+    slots.forEach((slot, i)=>{
+      const ch = entered[i];
+      slot.textContent = ch ? ch : "";
+      slot.classList.toggle('filled', !!ch);
+      slot.classList.toggle('error', errorState);
+    });
+    enterBtn.disabled = entered.length !== 3 || unlocked;
+  }
+  function setVaultStatus(msg, cls){
+    statusLine.textContent = msg;
+    statusLine.className = 'status-line' + (cls ? ' ' + cls : '');
+  }
+  function pressNum(n){
+    if (unlocked || entered.length >= 3) return;
+    entered += n;
+    setVaultStatus(entered.length === 3 ? 'Ready — press OPEN' : 'Awaiting code');
+    renderDigits();
+  }
+  function clearEntry(){
+    if (unlocked) return;
+    entered = ""; setVaultStatus('Awaiting code'); renderDigits();
+  }
+  let checkingVault = false;
+  function wrongCode(){
+    checkingVault = true;
+    panel.classList.add('shake');
+    renderDigits(true);
+    statusLed.setAttribute('fill', '#E8615D');
+    setVaultStatus('Access denied — try again', 'err');
+    playWrong();
+    if (timerStarted) applyPenalty();
+    setTimeout(()=>{
+      panel.classList.remove('shake');
+      entered = ""; renderDigits();
+      statusLed.setAttribute('fill', '#3B4250');
+      setVaultStatus('Awaiting code');
+      checkingVault = false;
+    }, 850);
+  }
+  function unlock(){
+    unlocked = true;
+    const isFinal = waveIdx === WAVES.length - 1;
+    const wave = WAVES[waveIdx];
+    statusLed.setAttribute('fill', '#5EEAD4');
+    doorSvg.parentElement.classList.add('spinning');
+    playUnlock();
+    if (isFinal) clearInterval(timerInterval);
+    setTimeout(()=>{
+      vaultShell.classList.add('unlocked');
+      setVaultStatus(`VAULT OPEN — CODE ${CODE}`, 'ok');
+      successTagEl.textContent = `✓ VAULT ${waveIdx+1} UNLOCKED`;
+      successFragmentEl.textContent = wave.fragment;
+      successActionBtn.textContent = isFinal ? 'Open the recovered file ▸' : `Continue to Wave ${waveIdx+2} ▸`;
+      successBanner.classList.add('show');
+      enterBtn.disabled = true;
+    }, 700);
+  }
+  function submitVault(){
+    if (checkingVault || entered.length !== 3 || unlocked) return;
+    entered === CODE ? unlock() : wrongCode();
+  }
+  successActionBtn.addEventListener('click', ()=>{
+    if (waveIdx === WAVES.length - 1){
+      goTo('story');
+    } else {
+      waveIdx++;
+      puzzleIdx = 0;
+      renderPuzzle();
+      showScreen('puzzle');
+    }
+  });
+  document.querySelectorAll('.key[data-num]').forEach(btn=> btn.addEventListener('click', ()=> pressNum(btn.dataset.num)));
+  clearBtn.addEventListener('click', clearEntry);
+  enterBtn.addEventListener('click', submitVault);
+  document.addEventListener('keydown', (e)=>{
+    if (document.getElementById('screen-vault').classList.contains('active')){
+      if (e.key >= '0' && e.key <= '9') pressNum(e.key);
+      else if (e.key === 'Backspace') clearEntry();
+      else if (e.key === 'Enter') submitVault();
+    }
+  });
+  renderDigits();
+
+  // =====================================================================
+  // FACILITATOR CONTROLS
+  // =====================================================================
+  const hintFinalTextEl = document.getElementById('hintFinalText');
+  function updateFacilitatorHint(){
+    const wave = WAVES[waveIdx];
+    const code = waveCode(wave);
+    const a0 = wave.puzzles[0].answers[0];
+    const a1 = wave.puzzles[1].answers[0];
+    const a2 = wave.puzzles[2].answers[0];
+    hintFinalTextEl.innerHTML = `Vault ${waveIdx+1}: last digit of "${a0}" (${a0.slice(-1)}) &nbsp;·&nbsp; letters in "${a1}" (${a1.length}) &nbsp;·&nbsp; letters in "${a2}" (${a2.length}) &nbsp;·&nbsp; Code: <b>${code}</b>`;
+  }
+  updateFacilitatorHint();
+
+  document.getElementById('hintFinalToggle').addEventListener('click', function(){
+    const box = document.getElementById('hint-final');
+    const open = box.classList.toggle('open');
+    this.textContent = open ? 'Facilitator: hide vault clue ▴' : 'Facilitator: show vault clue ▾';
+  });
+
+  document.getElementById('restartBtn').addEventListener('click', doRestart);
+  document.getElementById('restartFromStoryBtn').addEventListener('click', doRestart);
+
+  function doRestart(){
+    resetTimer();
+    clearTimeout(advanceTimer);
+    clearTimeout(toastTimer);
+    timeToastEl.classList.remove('show');
+    waveIdx = 0; puzzleIdx = 0; wrongAttempts = 0; solvedTotal = 0;
+    entered = ""; unlocked = false;
+    vaultShell.classList.remove('unlocked');
+    doorSvg.parentElement.classList.remove('spinning');
+    successBanner.classList.remove('show');
+    statusLed.setAttribute('fill', '#3B4250');
+    setVaultStatus('Awaiting code');
+    renderDigits();
+    document.getElementById('hint-final').classList.remove('open');
+    progressWrap.style.display = 'none';
+    showScreen('intro');
+  }
+
+  // =====================================================================
+  // PRINTABLE FACILITATOR ANSWER KEY
+  // =====================================================================
+  function buildAnswerKey(){
+    const container = document.getElementById('answerKeyContent');
+    container.innerHTML = '';
+    WAVES.forEach((wave, i)=>{
+      const code = waveCode(wave);
+      const waveDiv = document.createElement('div');
+      waveDiv.className = 'ak-wave';
+      const title = document.createElement('div');
+      title.className = 'ak-wave-title';
+      title.textContent = `Wave ${i+1} · ${wave.title} (${wave.difficulty})`;
+      waveDiv.appendChild(title);
+      wave.puzzles.forEach((p, j)=>{
+        const line = document.createElement('div');
+        line.className = 'ak-puzzle';
+        line.textContent = `${j+1}. [${p.tag}] Answer: ${p.answers.join(' / ')}`;
+        waveDiv.appendChild(line);
+      });
+      const codeLine = document.createElement('div');
+      codeLine.className = 'ak-code';
+      codeLine.textContent = `Vault ${i+1} code: ${code}`;
+      waveDiv.appendChild(codeLine);
+      container.appendChild(waveDiv);
+    });
+  }
+  document.getElementById('printKeyBtn').addEventListener('click', ()=>{
+    buildAnswerKey();
+    window.print();
+  });
+</script>
+
+</body>
+
+</html>
